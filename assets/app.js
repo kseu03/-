@@ -235,13 +235,13 @@
     if (inCart) {
       var c = S.cart[it.id];
       html += '<div class="item-actions qty-row">' +
-        '<span class="qty-lbl">발주 수량' + (c.m ? ' <em class="manual-tag">직접 입력</em>' : '') + '</span>' +
+        '<span class="qty-lbl">발주 수량' + (c.m ? ' <em class="manual-tag">수정</em>' : '') + '</span>' +
         '<div class="stepper">' +
         '<button data-act="qty-" data-id="' + it.id + '" aria-label="발주 수량 줄이기">−</button>' +
         '<input data-role="qty" data-id="' + it.id + '" type="text" inputmode="numeric" value="' + c.q + '" aria-label="발주 수량">' +
         '<button data-act="qty+" data-id="' + it.id + '" aria-label="발주 수량 늘리기">+</button>' +
         '</div>' +
-        '<span class="unit-inline">' + esc(it.unit) + '</span>' +
+
         '<span class="line-total">' + won(it.pv * c.q) + '</span>' +
         '<button class="remove" data-act="remove" data-id="' + it.id + '" aria-label="발주서에서 빼기">✕</button>' +
         '</div>';
@@ -258,8 +258,11 @@
       head.innerHTML = '<div>' + ST_TAB[S.tab] + ' · <b>' + r.list.length + '</b>개 품목</div><div>' + modeLabel() + ' 파 레벨</div>';
     }
     if (!r.list.length) {
-      $('#list').innerHTML = '<div class="empty"><b>품목이 없습니다</b>' +
-        (S.dormant ? '' : '휴면 품목을 보려면 위의 <b>휴면 품목 보기</b>를 켜 주세요.') + '</div>';
+      var msg, sub;
+      if (r.searching) { msg = '검색 결과가 없습니다'; sub = '품목명을 줄여서 다시 찾아보세요.'; }
+      else if (S.ch !== 'all') { msg = '이 구역에는 ' + (S.ch === 'B' ? '발주고' : '오더링') + ' 품목이 없습니다'; sub = '위의 <b>전체</b>로 바꾸면 모든 채널이 보입니다.'; }
+      else { msg = '품목이 없습니다'; sub = '휴면 품목은 <b>휴면 품목 보기</b>를 켜면 나옵니다.'; }
+      $('#list').innerHTML = '<div class="empty"><b>' + msg + '</b>' + sub + '</div>';
       return;
     }
     $('#list').innerHTML = r.list.map(function (it) { return cardHTML(it, r.searching); }).join('');
@@ -450,7 +453,14 @@
       addBtn.textContent = canAdd ? '담기' : '재고 충분';
     }
     if (S.cart[it.id] && !S.cart[it.id].m) {
-      S.cart[it.id].q = Math.max(1, rec);
+      if (rec <= 0) {
+        delete S.cart[it.id];
+        replaceCard(it.id);
+        afterCartChange();
+        toast('재고가 파 레벨 이상이라 발주서에서 뺐습니다');
+        return;
+      }
+      S.cart[it.id].q = rec;
       var qi = $('input[data-role="qty"][data-id="' + it.id + '"]');
       if (qi) qi.value = S.cart[it.id].q;
       updateLineTotal(it.id);
@@ -501,6 +511,8 @@
       var q = Math.max(1, parseInt(digits, 10));
       S.cart[id] = { q: q, m: true };
       updateLineTotal(id);
+      var lbl = $('.qty-lbl', $('.item[data-id="' + id + '"]'));
+      if (lbl && !$('.manual-tag', lbl)) lbl.innerHTML = '발주 수량 <em class="manual-tag">수정</em>';
       saveState();
       renderSummary();
     }
@@ -515,7 +527,7 @@
       input.value = S.cart[id].q;
       var card = $('.item[data-id="' + id + '"]');
       var tag = $('.qty-lbl', card);
-      if (tag && S.cart[id].m) tag.innerHTML = '발주 수량 <em class="manual-tag">직접 입력</em>';
+      if (tag && S.cart[id].m) tag.innerHTML = '발주 수량 <em class="manual-tag">수정</em>';
       if (S.tab === CART_TAB) renderOrder();
     }
     if (role === 'stock') {

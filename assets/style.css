@@ -243,7 +243,7 @@ h2 { margin: 0; }
   display: flex; align-items: center; gap: 8px;
   margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--line2);
 }
-.stepper { display: flex; align-items: center; height: 34px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #FCFBF8; }
+.stepper { flex: 0 0 auto; display: flex; align-items: center; height: 34px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #FCFBF8; }
 .stepper button {
   width: 32px; height: 100%; font-size: 17px; font-weight: 600; color: var(--ink2);
   display: flex; align-items: center; justify-content: center;
@@ -273,11 +273,11 @@ h2 { margin: 0; }
 .unit-inline { font-size: 11.5px; color: var(--muted); margin-left: -3px; }
 .qty-lbl em { margin-left: 3px; }
 .item-meta .st { font-weight: 700; color: var(--ord); }
-.qty-lbl { font-size: 11.5px; font-weight: 700; color: var(--ink2); letter-spacing: -.01em; }
-.line-total { margin-left: auto; font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; }
-.remove { width: 30px; height: 30px; border-radius: 8px; color: var(--muted); font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.qty-lbl { font-size: 11.5px; font-weight: 700; color: var(--ink2); letter-spacing: -.01em; white-space: nowrap; }
+.line-total { margin-left: auto; font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; flex: 0 0 auto; }
+.remove { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; color: var(--muted); font-size: 13px; display: flex; align-items: center; justify-content: center; }
 .remove:active { background: var(--bg2); }
-.manual-tag { font-size: 10px; font-weight: 700; color: var(--ord); background: var(--ord-bg); padding: 2px 5px; border-radius: 5px; }
+.manual-tag { font-size: 9.5px; font-weight: 700; color: var(--ord); background: var(--ord-bg); padding: 1px 4px; border-radius: 4px; font-style: normal; }
 
 .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 60px 20px; letter-spacing: -.02em; }
 .empty b { display: block; color: var(--ink2); font-size: 15px; margin-bottom: 6px; font-weight: 700; }
