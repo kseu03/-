@@ -1,11 +1,16 @@
 /* 한강점 발주 · 오프라인 캐시 (네트워크 우선 · 오프라인일 때만 캐시) */
-var CACHE = 'hangang-order-v7';
+var CACHE = 'hangang-order-v9';
 var ASSETS = ['./', './index.html', './assets/style.css', './assets/app.js', './data/items.js',
   './manifest.webmanifest', './assets/apple-touch-icon.png', './assets/icon-192.png',
   './assets/icon-512.png', './assets/icon.svg'];
 
+/* 설치할 때도 HTTP 캐시에 남은 옛 파일을 쓰지 않고 네트워크에서 새로 받아 담는다. */
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return Promise.all(ASSETS.map(function (u) {
+      return fetch(u, { cache: 'reload' }).then(function (r) { if (r && r.ok) return c.put(u, r); });
+    }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {
@@ -14,11 +19,12 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-/* index.html(페이지)과 data/items.js(품목 데이터)는 항상 네트워크에서 새로 받는다.
-   HTTP 캐시에 남은 옛 파일을 쓰지 않도록 cache: 'reload' 로 요청한다. */
+/* index.html(페이지)·data/items.js(품목 데이터)·assets/app.js·assets/style.css 는 항상 네트워크에서 새로 받는다.
+   HTTP 캐시에 남은 옛 파일(다이어트 화면 등)을 쓰지 않도록 cache: 'reload' 로 요청한다. */
 function netFirst(url) {
   var p = new URL(url).pathname;
-  return p.slice(-1) === '/' || /\/index\.html$/.test(p) || /\/data\/items\.js$/.test(p);
+  return p.slice(-1) === '/' || /\/index\.html$/.test(p) || /\/data\/items\.js$/.test(p) ||
+    /\/assets\/(app\.js|style\.css)$/.test(p);
 }
 
 self.addEventListener('fetch', function (e) {
