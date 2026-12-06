@@ -3,6 +3,7 @@
   'use strict';
 
   var ITEMS = window.ITEMS || [];
+  var META = window.ITEMS_META || {};
   var PIN = '2356';
   var ST = ['냉동', '냉장', '상온', '부자재·포장', '원두·음료베이스'];
   var CAT_LABEL = ['냉동', '냉장', '상온', '부자재·포장', '원두·음료', '발주고'];
@@ -32,7 +33,7 @@
 
   /* ───────── 상태 ───────── */
   var S = { view: 'home', cat: 0, mode: 'weekday', q: '', ch: 'all', dormant: false, stock: {}, cart: {} };
-  var B = { budget: 25000000, used: 5374898 };
+  var B = { budget: 25000000, used: (typeof META.used === 'number' && META.used > 0 ? META.used : 5374898) };
 
   function loadState() {
     try {
@@ -100,6 +101,84 @@
     toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2100);
   }
 
+  /* ───────── 데이터 기준 · 강제 새로고침 ───────── */
+  function renderDataTime() {
+    var el = $('#data-time');
+    if (!el) return;
+    el.textContent = META.gen ? '데이터 기준 ' + META.gen : '데이터 기준 —';
+    el.title = META.cnt ? '품목 ' + fmt(META.cnt) + '개 · 파일 생성 ' + (META.built || META.gen) : '';
+  }
+
+  var refreshing = false;
+  function setRefreshing(on) {
+    var b = $('#btn-refresh');
+    if (!b) return;
+    b.classList.toggle('busy', on);
+    b.setAttribute('aria-busy', on ? 'true' : 'false');
+    var t = $('.rf-txt', b);
+    if (t) t.textContent = on ? '불러오는 중' : '새로고침';
+  }
+
+  function clearCaches() {
+    if (!window.caches || !caches.keys) return Promise.resolve();
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+    });
+  }
+
+  function updateSW() {
+    if (!('serviceWorker' in navigator)) return Promise.resolve();
+    return navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (!reg) return null;
+      return reg.update().then(function () {
+        var w = reg1Worker(reg);
+        if (!w || w.state === 'activated' || w.state === 'redundant') return null;
+        /* 새 서비스워커가 skipWaiting 으로 바로 활성화될 때까지 잠깐 기다린다(최대 2초) */
+        return new Promise(function (resolve) {
+          var t = setTimeout(resolve, 2000);
+          w.addEventListener('statechange', function () {
+            if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); resolve(); }
+          });
+        });
+      });
+    });
+  }
+
+  function reg1Worker(reg) {
+    return reg.installing || reg.waiting || reg.active;
+  }
+
+  /* 서비스워커 업데이트 확인 + 브라우저 캐시 삭제 후, 장바구니·PIN 상태는 그대로 두고 페이지를 새로 받는다 */
+  function hardRefresh() {
+    if (refreshing) return;
+    refreshing = true;
+    setRefreshing(true);
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      try {
+        saveState();
+        sessionStorage.setItem('hg.refreshed', String(Date.now()));
+      } catch (e) {}
+      location.reload();
+    }
+    Promise.all([
+      updateSW().catch(function () {}),
+      clearCaches().catch(function () {})
+    ]).then(go, go);
+    setTimeout(go, 4000); /* 네트워크가 느려도 4초 뒤에는 그대로 새로고침 */
+  }
+
+  function showRefreshToast() {
+    var flag = null;
+    try {
+      flag = sessionStorage.getItem('hg.refreshed');
+      if (flag) sessionStorage.removeItem('hg.refreshed');
+    } catch (e) {}
+    if (flag) setTimeout(function () { toast('최신 데이터로 새로고침했습니다'); }, 320);
+  }
+
   /* ───────── PIN ───────── */
   var buf = '';
   function dots() { return $$('#pin-dots i'); }
@@ -151,6 +230,8 @@
     buf = '';
     paintDots();
     renderAll();
+    renderDataTime();
+    showRefreshToast();
   }
 
   /* ───────── 구역 · 필터 ───────── */
@@ -845,6 +926,8 @@
         toast('발주서를 비웠습니다');
       }
     });
+
+    $('#btn-refresh').addEventListener('click', hardRefresh);
 
     $('#btn-settings').addEventListener('click', openSettings);
     $('#settings-cancel').addEventListener('click', closeSettings);
