@@ -55,7 +55,10 @@
 
   <header class="topbar">
     <div class="bar-row">
-      <div class="bar-title">한강점 발주</div>
+      <button class="back-btn" id="btn-back" hidden aria-label="홈으로 돌아가기">
+        <svg viewBox="0 0 24 24" width="19" height="19"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="bar-title" id="bar-title">한강점 발주</div>
       <div class="seg seg-day" id="mode-seg" role="tablist" aria-label="기준">
         <button data-mode="weekday" class="on" role="tab" aria-selected="true">평일 기준</button>
         <button data-mode="weekend" role="tab" aria-selected="false">주말 대비</button>
@@ -64,33 +67,60 @@
         <svg viewBox="0 0 24 24" width="19" height="19"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
     </div>
-
-    <div class="summary">
-      <div class="kpi">
-        <div class="kpi-label">이번 발주 총액</div>
-        <div class="kpi-value" id="sum-total">0<span class="won">원</span></div>
-        <div class="kpi-sub" id="sum-ch">오더링 0 · 발주고 0</div>
-      </div>
-      <div class="kpi right">
-        <div class="kpi-label">이번 달 남은 발주비</div>
-        <div class="kpi-value" id="sum-left">0<span class="won">원</span></div>
-        <div class="kpi-sub" id="sum-budget">예산 25,000,000 · 이미 발주 977,904</div>
-      </div>
-      <div class="budget-bar"><i id="budget-fill"></i></div>
-    </div>
-
-    <nav class="tabs" id="tabs" aria-label="보관 구역"></nav>
   </header>
 
   <main class="main" id="main">
-    <!-- 품목 목록 -->
-    <section id="pane-items">
-      <div class="toolbar">
-        <div class="search">
-          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <input id="q" type="search" inputmode="search" placeholder="품목명 · 코드 검색" autocomplete="off">
-          <button id="q-clear" class="q-clear" hidden aria-label="검색 지우기">✕</button>
+
+    <!-- ══════════ 홈 ══════════ -->
+    <section id="view-home" class="view">
+
+      <div class="summary">
+        <div class="sum-top">
+          <div class="kpi">
+            <div class="kpi-label">이번 발주 총액</div>
+            <div class="kpi-value" id="sum-total">0<span class="won">원</span></div>
+            <div class="kpi-sub" id="sum-ch">오더링 0 · 발주고 0</div>
+          </div>
+          <div class="kpi right">
+            <div class="kpi-label">이번 달 남은 발주비</div>
+            <div class="kpi-value" id="sum-left">0<span class="won">원</span></div>
+            <div class="kpi-sub" id="sum-budget">예산 25,000,000 · 이미 발주 977,904</div>
+          </div>
         </div>
+        <div class="budget-bar"><i id="budget-fill"></i></div>
+        <div class="sum-foot">
+          <span class="sum-cart" id="sum-cart">담긴 품목 <b>0</b>개</span>
+          <button class="link-btn" id="sum-cart-link" hidden>발주서 보기 →</button>
+        </div>
+      </div>
+
+      <div class="search home-search">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="q" type="search" inputmode="search" placeholder="품목명 · 코드로 바로 찾기" autocomplete="off" aria-label="전체 품목 검색">
+        <button id="q-clear" class="q-clear" hidden aria-label="검색 지우기">✕</button>
+      </div>
+
+      <div class="list-head" id="home-head" hidden></div>
+      <div id="home-results" hidden></div>
+
+      <div id="home-body">
+        <div class="sec-head">
+          <h2>구역별 품목</h2>
+          <span id="sec-sub"></span>
+        </div>
+        <div class="cat-grid" id="cat-grid"></div>
+
+        <button class="cart-card" id="cart-card" type="button"></button>
+
+        <p class="home-note">품목을 눌러 구역으로 들어가면 <b>현재 재고</b>를 넣고 <b>파 레벨</b>만큼 담을 수 있습니다.</p>
+      </div>
+    </section>
+
+    <!-- ══════════ 카테고리 ══════════ -->
+    <section id="view-cat" class="view" hidden>
+      <div class="cat-chips" id="cat-chips" role="tablist" aria-label="구역 이동"></div>
+
+      <div class="toolbar">
         <div class="chips" id="channel-chips">
           <button data-ch="all" class="on">전체</button>
           <button data-ch="O">오더링만</button>
@@ -99,16 +129,16 @@
         <label class="dormant-toggle">
           <input type="checkbox" id="show-dormant">
           <span class="sw" aria-hidden="true"></span>
-          <span>휴면 품목 보기 <b id="dormant-count">155</b></span>
+          <span>휴면 품목 <b id="dormant-count">155</b></span>
         </label>
       </div>
 
       <div class="list-head" id="list-head"></div>
-      <div class="list" id="list"></div>
+      <div class="list" id="cat-list"></div>
     </section>
 
-    <!-- 담긴 발주서 -->
-    <section id="pane-order" hidden>
+    <!-- ══════════ 발주서 ══════════ -->
+    <section id="view-order" class="view" hidden>
       <div class="order-top">
         <div class="order-meta" id="order-meta"></div>
         <div class="copy-bar">
@@ -124,7 +154,23 @@
         <button class="btn-text" id="btn-clear-cart">발주서 비우기</button>
       </div>
     </section>
+
   </main>
+
+  <!-- 하단 고정 네비게이션 -->
+  <nav class="bottomnav" id="bottomnav" aria-label="주요 화면">
+    <div class="nav-inner">
+      <button data-nav="home" class="on" aria-current="page">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        <span>홈</span>
+      </button>
+      <button data-nav="order">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3-6 3V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 9h4M10 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span>담긴 발주서</span>
+        <b class="nav-n" id="nav-cart-n" hidden>0</b>
+      </button>
+    </div>
+  </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
@@ -161,6 +207,7 @@
     <details class="help">
       <summary>발주 앱 사용 안내</summary>
       <ul>
+        <li><b>홈</b>에서는 구역별 품목 수와 담긴 수량을 한눈에 보고, 위 검색창에서 바로 품목을 찾을 수 있습니다.</li>
         <li><b>파 레벨</b>은 적정 재고입니다. 9~12월 발주 이력으로 계산한 초기값이라, 2~4주 재고 실사를 거치며 맞춰 갑니다.</li>
         <li><b>추천 발주량 = 파 레벨 − 현재 재고</b>. 현재 재고를 넣으면 자동으로 계산되고, 발주 수량은 직접 고칠 수 있습니다.</li>
         <li><b>평일 기준</b>은 리드타임 1일+안전 0.5일, <b>주말 대비</b>는 토·일 소비에 금요일 버퍼를 더한 양입니다.</li>

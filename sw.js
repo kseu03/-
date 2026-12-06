@@ -1,5 +1,5 @@
 /* 한강점 발주 · 오프라인 캐시 (네트워크 우선, 실패하면 캐시) */
-var CACHE = 'hangang-order-v1';
+var CACHE = 'hangang-order-v2';
 var ASSETS = ['./', './index.html', './assets/style.css', './assets/app.js', './data/items.js',
   './manifest.webmanifest', './assets/icon-192.png', './assets/icon.svg'];
 
