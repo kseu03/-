@@ -231,15 +231,15 @@
     var t = totals();
     var card = $('#cart-card');
     if (!t.count) {
-      card.className = 'cart-card cc-empty';
-      card.innerHTML = '<span class="cc-main"><b>아직 담긴 품목이 없습니다</b>' +
-        '<span>구역을 골라 재고를 넣고 담아 주세요</span></span>' +
-        '<span class="cc-go">구역 보기</span>';
+      card.hidden = true;
+      card.innerHTML = '';
+      card.className = 'cart-card';
     } else {
+      card.hidden = false;
       card.className = 'cart-card';
       card.innerHTML = '<span class="cc-main"><b>담긴 발주서 ' + t.count + '품목</b>' +
         '<span>오더링 ' + t.no + ' · 발주고 ' + t.nb + ' · ' + won(t.total) + '</span></span>' +
-        '<span class="cc-go">확인 및 복사 →</span>';
+        '<span class="cc-go">발주서 확인 및 복사 →</span>';
     }
   }
 
