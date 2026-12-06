@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>한강점 발주</title>
-<meta name="theme-color" content="#F4F1EA">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="한강점 발주">
@@ -55,7 +55,7 @@
 
   <header class="topbar">
     <div class="bar-row">
-      <div class="bar-title">한강점 <b>발주</b></div>
+      <div class="bar-title">한강점 발주</div>
       <div class="seg seg-day" id="mode-seg" role="tablist" aria-label="기준">
         <button data-mode="weekday" class="on" role="tab" aria-selected="true">평일 기준</button>
         <button data-mode="weekend" role="tab" aria-selected="false">주말 대비</button>
@@ -111,10 +111,12 @@
     <section id="pane-order" hidden>
       <div class="order-top">
         <div class="order-meta" id="order-meta"></div>
-        <div class="copy-bar">
-          <button class="btn-copy" data-copy="O">오더링 복사</button>
-          <button class="btn-copy" data-copy="B">발주고 복사</button>
-          <button class="btn-copy primary" data-copy="ALL">전체 카톡 공유용</button>
+      </div>
+      <div class="copy-bar">
+        <button class="btn-copy primary" data-copy="ALL">점장·매니저 발주 요청 복사</button>
+        <div class="copy-sub">
+          <button class="btn-copy" data-copy="O">오더링만 복사</button>
+          <button class="btn-copy" data-copy="B">발주고만 복사</button>
         </div>
       </div>
       <div id="order-body"></div>

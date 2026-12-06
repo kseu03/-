@@ -353,38 +353,41 @@
   }
 
   function buildText(ch) {
-    var lines = [];
+    var t = totals();
     var date = todayLabel();
+    var lines = [];
     if (ch === 'ALL') {
-      lines.push('[아우어베이커리 한강점] ' + shortDate() + ' 발주 · ' + modeLabel());
+      lines.push('[한강점 발주 요청 · ' + date + ' · ' + modeLabel() + ']');
+      lines.push('점장님/매니저님, 아래 품목 발주 부탁드립니다!');
       lines.push('');
       [['O', '오더링'], ['B', '발주고']].forEach(function (pair) {
         var list = cartItems(pair[0]);
         if (!list.length) return;
         var sum = list.reduce(function (s, it) { return s + it.pv * S.cart[it.id].q; }, 0);
-        lines.push('▶ ' + pair[1] + ' ' + list.length + '품목 · ' + won(sum));
+        lines.push('▶ ' + pair[1] + ' (' + list.length + '품목 · ' + won(sum) + ')');
         list.forEach(function (it) {
           var c = S.cart[it.id];
-          lines.push('· ' + it.nm + ' ' + fmt(c.q) + ' ' + it.unit + ' · ' + won(it.pv * c.q));
+          lines.push('- ' + it.nm + ' : ' + fmt(c.q) + ' ' + it.unit);
         });
         lines.push('');
       });
-      var t = totals();
-      lines.push('합계 ' + t.count + '품목 · ' + won(t.total) + ' (부가세 포함)');
+      lines.push('이번 발주 총액 : ' + won(t.total) + ' (부가세 포함)');
+      lines.push('감사합니다!');
       return lines.join('\n');
     }
     var title = ch === 'O' ? '오더링' : '발주고';
     var list = cartItems(ch);
     var sum = list.reduce(function (s, it) { return s + it.pv * S.cart[it.id].q; }, 0);
-    lines.push('[아우어베이커리 한강점] ' + title + ' 발주 요청');
-    lines.push(date + ' · ' + modeLabel());
+    lines.push('[한강점 발주 요청 · ' + title + ' · ' + date + ']');
+    lines.push('점장님/매니저님, 아래 품목 발주 부탁드립니다!');
     lines.push('');
     list.forEach(function (it, i) {
       var c = S.cart[it.id];
       lines.push((i + 1) + '. ' + it.nm + ' (' + it.unit + ') ' + fmt(c.q) + ' × ' + won(it.pv) + ' = ' + won(it.pv * c.q));
     });
     lines.push('');
-    lines.push('합계 ' + list.length + '품목 · ' + won(sum) + ' (부가세 포함)');
+    lines.push('이번 발주 총액 : ' + won(sum) + ' (부가세 포함)');
+    lines.push('감사합니다!');
     return lines.join('\n');
   }
 
@@ -684,7 +687,7 @@
       b.addEventListener('click', function () {
         if (b.disabled) return;
         var ch = b.getAttribute('data-copy');
-        var label = ch === 'ALL' ? '전체 발주서' : (ch === 'O' ? '오더링 발주서' : '발주고 발주서');
+        var label = ch === 'ALL' ? '점장·매니저 발주 요청' : (ch === 'O' ? '오더링 발주 요청' : '발주고 발주 요청');
         copyText(buildText(ch), label);
       });
     });
