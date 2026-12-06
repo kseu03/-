@@ -176,7 +176,9 @@
       flag = sessionStorage.getItem('hg.refreshed');
       if (flag) sessionStorage.removeItem('hg.refreshed');
     } catch (e) {}
-    if (flag) setTimeout(function () { toast('최신 데이터로 새로고침했습니다'); }, 320);
+    if (flag) setTimeout(function () {
+      toast(navigator.onLine === false ? '오프라인입니다 · 저장된 화면을 열었습니다' : '최신 데이터로 새로고침했습니다');
+    }, 320);
   }
 
   /* ───────── PIN ───────── */
