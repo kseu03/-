@@ -148,12 +148,35 @@
     return reg.installing || reg.waiting || reg.active;
   }
 
+  /* 네트워크에 실제로 닿는지 먼저 확인한다(오프라인에서 캐시를 지워 앱이 안 열리는 일을 막는다) */
+  function probeNetwork() {
+    if (!window.fetch) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var done = false;
+      function fin(ok) { if (done) return; done = true; resolve(ok); }
+      var timer = setTimeout(function () { fin(false); }, 3500);
+      try {
+        fetch('./index.html?probe=' + Date.now(), { method: 'HEAD', cache: 'no-store' })
+          .then(function (r) { clearTimeout(timer); fin(!!r && r.ok); },
+                function () { clearTimeout(timer); fin(false); });
+      } catch (e) { clearTimeout(timer); fin(false); }
+    });
+  }
+
   /* 서비스워커 업데이트 확인 + 브라우저 캐시 삭제 후, 장바구니·PIN 상태는 그대로 두고 페이지를 새로 받는다 */
   function hardRefresh() {
     if (refreshing) return;
     refreshing = true;
     setRefreshing(true);
     var done = false;
+    var fallback = null;
+    function stop(msg) {
+      refreshing = false;
+      done = true;
+      if (fallback) clearTimeout(fallback);
+      setRefreshing(false);
+      if (msg) toast(msg);
+    }
     function go() {
       if (done) return;
       done = true;
@@ -163,11 +186,18 @@
       } catch (e) {}
       location.reload();
     }
-    Promise.all([
-      updateSW().catch(function () {}),
-      clearCaches().catch(function () {})
-    ]).then(go, go);
-    setTimeout(go, 4000); /* 네트워크가 느려도 4초 뒤에는 그대로 새로고침 */
+    if (navigator.onLine === false) {
+      stop('오프라인입니다 · 저장된 화면을 그대로 씁니다');
+      return;
+    }
+    probeNetwork().then(function (ok) {
+      if (!ok) { stop('네트워크에 연결되지 않아 저장된 화면을 그대로 씁니다'); return; }
+      fallback = setTimeout(go, 4000); /* 네트워크가 느려도 4초 뒤에는 그대로 새로고침 */
+      Promise.all([
+        updateSW().catch(function () {}),
+        clearCaches().catch(function () {})
+      ]).then(go, go);
+    });
   }
 
   function showRefreshToast() {
@@ -177,7 +207,7 @@
       if (flag) sessionStorage.removeItem('hg.refreshed');
     } catch (e) {}
     if (flag) setTimeout(function () {
-      toast(navigator.onLine === false ? '오프라인입니다 · 저장된 화면을 열었습니다' : '최신 데이터로 새로고침했습니다');
+      toast(navigator.onLine === false ? '오프라인입니다 · 저장된 화면을 그대로 씁니다' : '최신 데이터로 새로고침했습니다');
     }, 320);
   }
 
