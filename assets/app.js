@@ -24,10 +24,15 @@
   var CAT_ICO = ['frozen', 'chilled', 'room', 'pack', 'drink', 'truck'];
 
   var byId = {};
-  ITEMS.forEach(function (it) { byId[it.id] = it; });
+  var nameCount = {};
+  ITEMS.forEach(function (it) {
+    byId[it.id] = it;
+    nameCount[it.nm] = (nameCount[it.nm] || 0) + 1;
+  });
+  function isDupName(it) { return (nameCount[it.nm] || 0) > 1; }
 
   /* ───────── 상태 ───────── */
-  var S = { view: 'home', cat: 0, mode: 'weekday', q: '', ch: 'all', dormant: false, stockMode: false, stock: {}, cart: {} };
+  var S = { view: 'home', cat: 0, mode: 'weekday', q: '', ch: 'all', dormant: false, stock: {}, cart: {} };
   var B = { budget: 25000000, used: (typeof META.used === 'number' && META.used > 0 ? META.used : 5374898) };
 
   function loadState() {
@@ -38,7 +43,6 @@
         if (typeof s.cat === 'number' && s.cat >= 0 && s.cat <= CAT_BALJU) S.cat = s.cat;
         if (s.ch === 'O' || s.ch === 'B') S.ch = s.ch;
         if (s.dormant) S.dormant = true;
-        if (s.sm) S.stockMode = true;
         if (s.stock) S.stock = s.stock;
         if (s.cart) {
           Object.keys(s.cart).forEach(function (id) {
@@ -53,7 +57,7 @@
     } catch (e) { /* 저장값이 깨져도 기본값으로 시작 */ }
   }
   function saveState() {
-    try { localStorage.setItem(K.state, JSON.stringify({ cat: S.cat, mode: S.mode, ch: S.ch, dormant: S.dormant, sm: S.stockMode, stock: S.stock, cart: S.cart })); } catch (e) {}
+    try { localStorage.setItem(K.state, JSON.stringify({ cat: S.cat, mode: S.mode, ch: S.ch, dormant: S.dormant, stock: S.stock, cart: S.cart })); } catch (e) {}
   }
   function saveBudget() {
     try { localStorage.setItem(K.budget, JSON.stringify(B)); } catch (e) {}
@@ -85,27 +89,6 @@
     var t = String(nm).replace(/\([^)]*\)/g, ' ').replace(/[[\]{}_]/g, ' ').replace(/\s+/g, ' ').trim();
     t = t.replace(/^(NEW|new)\s+/, '');
     if (t.length > 13) t = t.slice(0, 13) + '…';
-    return t;
-  }
-
-  /* 품목명에서 규격 괄호(숫자가 든 괄호)만 떼어 낸다 — 목록 1줄째는 짧은 이름만 보이게 */
-  function splitName(nm) {
-    var specs = [];
-    var base = String(nm).replace(/\(([^)]*)\)/g, function (m, inner) {
-      if (/[0-9]/.test(inner)) { specs.push(inner); return ' '; }
-      return m;
-    }).replace(/\s+/g, ' ').trim();
-    return { base: base || String(nm), specs: specs };
-  }
-  function specOf(it) {
-    var t = splitName(it.nm).specs.join(' · ');
-    if (!t && it.spec) {
-      var s = String(it.spec);
-      if (s.toLowerCase() !== String(it.unit).toLowerCase()) t = s;
-    }
-    t = t.replace(/\s*\/\s*/g, '/').trim();
-    var u = String(it.unit || '').toLowerCase();
-    if (u && t.toLowerCase().slice(-(u.length + 1)) === '/' + u) t = t.slice(0, -(u.length + 1));
     return t;
   }
 
@@ -377,74 +360,78 @@
 
   /* ───────── 카테고리 칩 ───────── */
   function renderCatChips() {
-    var host = $('#cat-chips');
-    var sx = host ? host.scrollLeft : 0;
-    host.innerHTML = CAT_LABEL.map(function (label, i) {
+    var html = CAT_LABEL.map(function (label, i) {
       var c = catCartCount(i);
       return '<button data-cat="' + i + '" class="' + (S.cat === i ? 'on' : '') + '" role="tab" aria-selected="' + (S.cat === i) + '">' +
         label + '<span class="cnt">' + catCount(i) + '</span>' +
         (c ? '<span class="dot">' + c + '</span>' : '') + '</button>';
     }).join('');
-    if (host) host.scrollLeft = sx;
+    $('#cat-chips').innerHTML = html;
     $$('#channel-chips button').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-ch') === S.ch);
     });
     $('#channel-chips').hidden = S.cat === CAT_BALJU;
   }
 
-  /* ───────── 품목 행 (2줄 슬림) ───────── */
+  /* ───────── 품목 카드 ───────── */
+  function metaHTML(it, searching) {
+    var p = parOf(it);
+    var bits = [];
+    if (searching) bits.push('<span class="st">' + ST[it.st] + '</span>');
+    if (isDupName(it)) bits.push('<span class="code">No.' + esc(it.code) + '</span>');
+    if (it.sup) bits.push('<span class="sup">' + esc(it.sup) + '</span>');
+    bits.push('<span class="unit">' + esc(it.unit) + '</span>');
+    bits.push('<span class="par">' + (p > 0 ? '파 <b>' + fmt(p) + '</b>' : '파 미설정') + '</span>');
+    var price = it.pv === it.ps
+      ? '<b>' + won(it.pv) + '</b><i>면세</i>'
+      : '<b>' + won(it.pv) + '</b><i>VAT</i><s>공급 ' + fmt(it.ps) + '</s>';
+    return '<div class="item-meta">' +
+      bits.join('<i class="sep"></i>') +
+      '<span class="price">' + price + '</span>' +
+      '</div>';
+  }
+
   function cardHTML(it, searching) {
-    var c = S.cart[it.id];
-    var q = c ? c.q : 0;
-    var parts = splitName(it.nm);
-    var spec = specOf(it);
-    var base = parts.base;
-    if (spec) {
-      var lowB = base.toLowerCase(), lowS = spec.toLowerCase();
-      if (lowB.slice(-(lowS.length + 1)) === '_' + lowS) base = base.slice(0, -(lowS.length + 1)).trim();
-      else if (lowB.slice(-(lowS.length + 1)) === ' ' + lowS) base = base.slice(0, -(lowS.length + 1)).trim();
-      if (!base) base = parts.base;
-      else if (base.toLowerCase().indexOf(lowS) >= 0) spec = '';
-    }
-    base = base.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+    var inCart = !!S.cart[it.id];
     var st = stockOf(it);
     var rec = recOf(it);
     var p = parOf(it);
+    var recTxt = p > 0
+      ? '추천 <b>' + fmt(rec) + '</b> ' + esc(it.unit)
+      : '추천 <b>—</b>';
+    var canAdd = !(p > 0 && st !== null && st >= p);
 
-    var badges = '';
-    if (it.nw) badges += '<span class="bd new">신메뉴</span>';
-    if (searching && it.ch === 'B') badges += '<span class="bd balju">발주고</span>';
-    if (it.status === 'dormant') badges += '<span class="bd dorm">휴면</span>';
-
-    var sub = '';
-    if (searching) sub += '<span class="st">' + ST[it.st] + '</span>';
-    sub += '<span class="u">' + esc(it.unit) + '</span>';
-    if (spec) sub += '<i>·</i><span class="sp">' + esc(spec) + '</span>';
-
-    var html = '<article class="item' + (q ? ' on' : '') + '" data-id="' + it.id + '">' +
-      '<div class="row1">' +
-        '<span class="nm">' + esc(base) + '</span>' + badges +
-        '<span class="pr">' + won(it.pv) + '</span>' +
+    var html = '<article class="item' + (inCart ? ' in-cart' : '') + '" data-id="' + it.id + '" data-cart="' + (inCart ? 1 : 0) + '">' +
+      '<div class="item-top"><div class="item-name">' + esc(it.nm) + '</div>' +
+      '<span class="badge ' + (it.ch === 'O' ? 'ord' : 'balju') + '">' + (it.ch === 'O' ? '오더링' : '발주고') + '</span>' +
+      (it.nw ? '<span class="badge new">신메뉴</span>' : '') +
+      (it.status === 'dormant' ? '<span class="badge dormant">휴면</span>' : '') +
+      '</div>' + metaHTML(it, searching) +
+      '<div class="item-actions">' +
+      '<span class="stock-lbl">재고</span>' +
+      '<div class="stepper">' +
+      '<button data-act="stock-" data-id="' + it.id + '" aria-label="재고 줄이기">−</button>' +
+      '<input data-role="stock" data-id="' + it.id + '" type="text" inputmode="numeric" value="' + (st === null ? '' : st) + '" placeholder="0" aria-label="현재 재고">' +
+      '<button data-act="stock+" data-id="' + it.id + '" aria-label="재고 늘리기">+</button>' +
       '</div>' +
-      '<div class="row2">' +
-        '<span class="sub">' + sub + '</span>' +
-        '<div class="qstep' + (q ? ' on' : '') + '">' +
-          '<button data-act="q-" data-id="' + it.id + '" aria-label="발주 수량 줄이기">−</button>' +
-          '<input data-role="qty" data-id="' + it.id + '" type="text" inputmode="numeric" value="' + q + '" aria-label="발주 수량">' +
-          '<button data-act="q+" data-id="' + it.id + '" aria-label="발주 수량 늘리기">+</button>' +
+      '<span class="rec' + (rec === 0 ? ' zero' : '') + '">' + recTxt + '</span>' +
+      (inCart ? '' : '<button class="add" data-act="add" data-id="' + it.id + '"' + (canAdd ? '' : ' disabled') + '>' + (canAdd ? '담기' : '재고 충분') + '</button>') +
+      '</div>';
+
+    if (inCart) {
+      var c = S.cart[it.id];
+      html += '<div class="item-actions">' +
+        '<span class="qty-lbl">발주 수량' + (c.m ? ' <em class="manual-tag">수정</em>' : '') + '</span>' +
+        '<div class="stepper">' +
+        '<button data-act="qty-" data-id="' + it.id + '" aria-label="발주 수량 줄이기">−</button>' +
+        '<input data-role="qty" data-id="' + it.id + '" type="text" inputmode="numeric" value="' + c.q + '" aria-label="발주 수량">' +
+        '<button data-act="qty+" data-id="' + it.id + '" aria-label="발주 수량 늘리기">+</button>' +
         '</div>' +
-      '</div>' +
-      (S.stockMode ? '<div class="stk">' +
-        '<span class="sk-l">재고</span>' +
-        '<div class="sstep">' +
-          '<button data-act="stock-" data-id="' + it.id + '" aria-label="재고 줄이기">−</button>' +
-          '<input data-role="stock" data-id="' + it.id + '" type="text" inputmode="numeric" value="' + (st === null ? '' : st) + '" placeholder="0" aria-label="현재 재고">' +
-          '<button data-act="stock+" data-id="' + it.id + '" aria-label="재고 늘리기">+</button>' +
-        '</div>' +
-        '<span class="rec' + (rec ? '' : ' zero') + '">' + (p > 0 ? '추천 <b>' + fmt(rec) + '</b>' : '추천 <b>—</b>') + '</span>' +
-      '</div>' : '') +
-      '</article>';
-    return html;
+        '<span class="line-total">' + won(it.pv * c.q) + '</span>' +
+        '<button class="remove" data-act="remove" data-id="' + it.id + '" aria-label="발주서에서 빼기">✕</button>' +
+        '</div>';
+    }
+    return html + '</article>';
   }
 
   function activeList() {
@@ -459,20 +446,17 @@
     var head = home ? $('#home-head') : $('#list-head');
     if (r.searching) {
       head.innerHTML = '<div>‘<b>' + esc(S.q.trim()) + '</b>’ 검색 결과 <b>' + r.list.length + '</b>개 · 전체 구역</div><div>자주 쓰는 순</div>';
-      head.hidden = false;
     } else {
-      head.innerHTML = '';
-      head.hidden = true;
+      head.innerHTML = '<div>' + CAT_LABEL[S.cat] + ' · <b>' + r.list.length + '</b>개 품목</div><div>' + modeLabel() + ' 파 레벨</div>';
     }
-    var bn = $('#bar-n');
-    if (bn) bn.textContent = fmt(r.list.length);
+    head.hidden = home && !r.searching;
 
     if (!r.list.length) {
       var msg, sub;
       if (r.searching) { msg = '검색 결과가 없습니다'; sub = '품목명을 줄이거나 코드로 다시 찾아보세요.'; }
       else if (S.cat === CAT_BALJU) { msg = '발주고 품목이 없습니다'; sub = ''; }
       else if (S.ch !== 'all') { msg = '이 구역에는 ' + (S.ch === 'B' ? '발주고' : '오더링') + ' 품목이 없습니다'; sub = '위의 <b>전체</b>로 바꾸면 모든 채널이 보입니다.'; }
-      else { msg = '품목이 없습니다'; sub = '목록 아래 <b>휴면 품목</b>을 켜면 나옵니다.'; }
+      else { msg = '품목이 없습니다'; sub = '휴면 품목은 <b>휴면 품목</b>을 켜면 나옵니다.'; }
       host.innerHTML = '<div class="empty"><b>' + msg + '</b>' + sub + '</div>';
       return;
     }
@@ -481,29 +465,13 @@
 
   function cardEl(id) { return document.querySelector('.item[data-id="' + id + '"]'); }
 
-  /* 카드 전체를 다시 그리지 않고 수량 스테퍼만 칠한다(탭할 때 스크롤·포커스가 튀지 않게) */
-  function paintCard(id, keepInput) {
+  function replaceCard(id) {
     var card = cardEl(id);
     if (!card) return;
-    var c = S.cart[id];
-    card.classList.toggle('on', !!c);
-    var step = $('.qstep', card);
-    if (step) step.classList.toggle('on', !!c);
-    if (!keepInput) {
-      var inp = $('input[data-role="qty"]', card);
-      if (inp) inp.value = c ? c.q : 0;
-    }
-  }
-
-  function paintRec(it) {
-    var card = cardEl(it.id);
-    if (!card) return;
-    var el = $('.rec', card);
-    if (!el) return;
-    var p = parOf(it);
-    var rec = recOf(it);
-    el.innerHTML = p > 0 ? '추천 <b>' + fmt(rec) + '</b>' : '추천 <b>—</b>';
-    el.classList.toggle('zero', rec === 0);
+    var searching = S.q.trim().length > 0;
+    var tmp = document.createElement('div');
+    tmp.innerHTML = cardHTML(byId[id], searching);
+    card.parentNode.replaceChild(tmp.firstChild, card);
   }
 
   /* ───────── 합계 · 요약 ───────── */
@@ -552,7 +520,7 @@
     var head = '<div class="sheet-head"><h3>' + no + ' ' + title + '</h3>' +
       '<span class="sum">' + won(sum) + '<small>' + list.length + '품목</small></span></div>';
     if (!list.length) {
-      return '<section class="sheet">' + head + '<div class="sheet-empty">' + title + (ch === 'B' ? '로' : '으로') + ' 담은 품목이 없습니다</div></section>';
+      return '<section class="sheet">' + head + '<div class="sheet-empty">' + title + '으로 담은 품목이 없습니다</div></section>';
     }
     var rows = list.map(function (it) {
       var c = S.cart[it.id];
@@ -647,9 +615,7 @@
     $('#view-cat').hidden = v !== 'cat';
     $('#view-order').hidden = v !== 'order';
     $('#btn-back').hidden = v === 'home';
-    var bt = $('#bar-title');
-    if (v === 'cat') bt.innerHTML = esc(CAT_LABEL[S.cat]) + '<i class="bar-n" id="bar-n">' + fmt(catCount(S.cat)) + '</i>';
-    else bt.textContent = v === 'home' ? '한강점 발주' : '담긴 발주서';
+    $('#bar-title').textContent = v === 'home' ? '한강점 발주' : (v === 'cat' ? CAT_LABEL[S.cat] : '담긴 발주서');
     $$('#bottomnav button').forEach(function (b) {
       var on = b.getAttribute('data-nav') === (v === 'order' ? 'order' : 'home');
       b.classList.toggle('on', on);
@@ -706,37 +672,70 @@
       var input = $('input[data-role="stock"][data-id="' + id + '"]');
       if (input) input.value = next;
       afterStockChange(it);
-    } else if (act === 'q+') {
-      setCartQty(it, (S.cart[id] ? S.cart[id].q : 0) + 1, true);
-    } else if (act === 'q-') {
-      setCartQty(it, (S.cart[id] ? S.cart[id].q : 0) - 1, true);
+    } else if (act === 'add') {
+      setCartQty(it, Math.max(1, recOf(it)), false);
     } else if (act === 'remove') {
       delete S.cart[id];
-      paintCard(id);
+      replaceCard(id);
       afterCartChange();
+    } else if (act === 'qty+' || act === 'qty-') {
+      var c = S.cart[id];
+      if (!c) return;
+      var q = Math.max(1, c.q + (act === 'qty+' ? 1 : -1));
+      setCartQty(it, q, true);
+      var qi = $('input[data-role="qty"][data-id="' + id + '"]');
+      if (qi) qi.value = q;
     }
   }
 
   function afterStockChange(it) {
-    paintRec(it);
-    if (S.stockMode && parOf(it) > 0) {
-      var c = S.cart[it.id];
-      if (!c || !c.m) {
-        var r = recOf(it);
-        if (r > 0) S.cart[it.id] = { q: r, m: false };
-        else delete S.cart[it.id];
-        paintCard(it.id);
+    var rec = recOf(it);
+    var p = parOf(it);
+    var card = cardEl(it.id);
+    if (card) {
+      var recEl = $('.rec', card);
+      if (recEl) {
+        recEl.innerHTML = p > 0 ? '추천 <b>' + fmt(rec) + '</b> ' + esc(it.unit) : '추천 <b>—</b>';
+        recEl.classList.toggle('zero', rec === 0);
+      }
+      var addBtn = $('.add', card);
+      if (addBtn) {
+        var st = stockOf(it);
+        var canAdd = !(p > 0 && st !== null && st >= p);
+        addBtn.disabled = !canAdd;
+        addBtn.textContent = canAdd ? '담기' : '재고 충분';
       }
     }
-    afterCartChange();
+    if (S.cart[it.id] && !S.cart[it.id].m) {
+      if (rec <= 0) {
+        delete S.cart[it.id];
+        replaceCard(it.id);
+        afterCartChange();
+        toast('재고가 파 레벨 이상이라 발주서에서 뺐습니다');
+        return;
+      }
+      S.cart[it.id].q = rec;
+      var qi = $('input[data-role="qty"][data-id="' + it.id + '"]');
+      if (qi) qi.value = S.cart[it.id].q;
+      updateLineTotal(it.id);
+    }
+    saveState();
+    renderSummary();
+    if (S.view === 'order') renderOrder();
+  }
+
+  function updateLineTotal(id) {
+    var card = cardEl(id);
+    if (!card) return;
+    var lt = $('.line-total', card);
+    if (lt) lt.textContent = won(byId[id].pv * S.cart[id].q);
   }
 
   function setCartQty(it, q, manual) {
-    q = Math.max(0, Math.min(999, Math.round(q || 0)));
-    if (q === 0) delete S.cart[it.id];
-    else S.cart[it.id] = { q: q, m: !!manual };
+    q = Math.max(1, Math.round(q || 1));
+    S.cart[it.id] = { q: q, m: !!manual };
     saveState();
-    paintCard(it.id);
+    replaceCard(it.id);
     afterCartChange();
   }
 
@@ -764,14 +763,13 @@
       afterStockChange(it);
     } else if (role === 'qty') {
       if (digits === '') return;
-      var q = Math.min(999, parseInt(digits, 10));
-      if (q === 0) delete S.cart[id];
-      else S.cart[id] = { q: q, m: true };
-      paintCard(id, true);
+      var q = Math.max(1, parseInt(digits, 10));
+      S.cart[id] = { q: q, m: true };
+      updateLineTotal(id);
+      var lbl = $('.qty-lbl', cardEl(id));
+      if (lbl && !$('.manual-tag', lbl)) lbl.innerHTML = '발주 수량 <em class="manual-tag">수정</em>';
       saveState();
       renderSummary();
-      renderCatChips();
-      if (S.view === 'order') renderOrder();
     }
   }
 
@@ -782,9 +780,10 @@
     var id = input.getAttribute('data-id');
     if (role === 'qty' && S.cart[id]) {
       input.value = S.cart[id].q;
+      var tag = $('.qty-lbl', cardEl(id));
+      if (tag && S.cart[id].m) tag.innerHTML = '발주 수량 <em class="manual-tag">수정</em>';
       if (S.view === 'order') renderOrder();
     }
-    if (role === 'qty' && !S.cart[id]) input.value = '0';
     if (role === 'stock') {
       var v = stockOf(byId[id]);
       input.value = v === null ? '' : v;
@@ -813,16 +812,8 @@
     if (changed) toast(modeLabel() + ' 기준으로 ' + changed + '개 품목 수량을 다시 계산했습니다');
   }
 
-  function syncStockMode() {
-    var b = $('#btn-stock-mode');
-    if (!b) return;
-    b.setAttribute('aria-pressed', S.stockMode ? 'true' : 'false');
-    b.classList.toggle('on', S.stockMode);
-  }
-
   function renderAll() {
     $('#show-dormant').checked = S.dormant;
-    syncStockMode();
     $('#dormant-count').textContent = ITEMS.filter(function (i) { return i.status === 'dormant'; }).length;
     $$('#mode-seg button').forEach(function (b) {
       var on = b.getAttribute('data-mode') === S.mode;
@@ -969,13 +960,6 @@
     });
 
     $('#btn-refresh').addEventListener('click', hardRefresh);
-
-    $('#btn-stock-mode').addEventListener('click', function () {
-      S.stockMode = !S.stockMode;
-      saveState();
-      syncStockMode();
-      renderList();
-    });
 
     $('#btn-settings').addEventListener('click', openSettings);
     $('#settings-cancel').addEventListener('click', closeSettings);
