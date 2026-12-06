@@ -67,6 +67,7 @@
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function fmt(n) { return Math.round(n || 0).toLocaleString('ko-KR'); }
   function won(n) { return fmt(n) + '원'; }
+  function man(n) { return n >= 10000 ? fmt(Math.round(n / 10000)) + '만' : fmt(n); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function todayLabel() {
     var d = new Date();
@@ -381,7 +382,7 @@
     el.innerHTML = (left < 0 ? '−' : '') + fmt(Math.abs(left)) + '<span class="won">원</span>';
     el.classList.toggle('neg', left < 0);
     el.classList.toggle('pos', left >= 0);
-    $('#sum-budget').textContent = '예산 ' + fmt(B.budget) + ' · 이미 발주 ' + fmt(B.used);
+    $('#sum-budget').textContent = '예산 ' + man(B.budget) + ' · 기발주 ' + man(B.used);
     var pct = B.budget > 0 ? Math.min(100, ((B.used + t.total) / B.budget) * 100) : 100;
     var fill = $('#budget-fill');
     fill.style.width = pct + '%';
