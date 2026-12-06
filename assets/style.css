@@ -238,6 +238,7 @@ h2 { margin: 0; }
 .price i { font-style: normal; font-size: 9.5px; font-weight: 700; color: var(--ok); background: var(--balju-bg); padding: 1px 4px; border-radius: 4px; }
 .price i.taxfree { color: #8B8478; background: #F1EFE9; }
 .price s { text-decoration: none; font-size: 10.5px; color: #ABA496; }
+.item-meta .code { font-size: 10.5px; color: #A9A294; font-variant-numeric: tabular-nums; }
 .item-meta .sup { font-weight: 600; color: var(--ord); background: var(--ord-bg); padding: 1px 5px; border-radius: 5px; font-size: 10.5px; }
 .item-actions {
   display: flex; align-items: center; gap: 8px;

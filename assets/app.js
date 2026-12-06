@@ -12,7 +12,12 @@
   var PIN_KEEP_DAYS = 7;
 
   var byId = {};
-  ITEMS.forEach(function (it) { byId[it.id] = it; });
+  var nameCount = {};
+  ITEMS.forEach(function (it) {
+    byId[it.id] = it;
+    nameCount[it.nm] = (nameCount[it.nm] || 0) + 1;
+  });
+  function isDupName(it) { return (nameCount[it.nm] || 0) > 1; }
 
   /* ───────── 상태 ───────── */
   var S = { tab: 0, mode: 'weekday', q: '', ch: 'all', dormant: false, stock: {}, cart: {} };
@@ -194,6 +199,7 @@
     var p = parOf(it);
     var bits = [];
     if (searching) bits.push('<span class="st">' + ST[it.st] + '</span>');
+    if (isDupName(it)) bits.push('<span class="code">No.' + esc(it.code) + '</span>');
     if (it.sup) bits.push('<span class="sup">' + esc(it.sup) + '</span>');
     bits.push('<span class="unit">' + esc(it.unit) + '</span>');
     bits.push('<span class="par">' + (p > 0 ? '파 <b>' + fmt(p) + '</b> ' + esc(it.unit) : '파 미설정') + '</span>');
