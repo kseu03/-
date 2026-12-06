@@ -32,7 +32,7 @@
 
   /* ───────── 상태 ───────── */
   var S = { view: 'home', cat: 0, mode: 'weekday', q: '', ch: 'all', dormant: false, stock: {}, cart: {} };
-  var B = { budget: 25000000, used: 977904 };
+  var B = { budget: 25000000, used: 5374898 };
 
   function loadState() {
     try {
@@ -289,6 +289,7 @@
     var html = '<article class="item' + (inCart ? ' in-cart' : '') + '" data-id="' + it.id + '" data-cart="' + (inCart ? 1 : 0) + '">' +
       '<div class="item-top"><div class="item-name">' + esc(it.nm) + '</div>' +
       '<span class="badge ' + (it.ch === 'O' ? 'ord' : 'balju') + '">' + (it.ch === 'O' ? '오더링' : '발주고') + '</span>' +
+      (it.nw ? '<span class="badge new">신메뉴</span>' : '') +
       (it.status === 'dormant' ? '<span class="badge dormant">휴면</span>' : '') +
       '</div>' + metaHTML(it, searching) +
       '<div class="item-actions">' +

@@ -286,6 +286,7 @@ h2 { margin: 0; }
 .badge.ord { background: var(--accent-soft); color: var(--accent); }
 .badge.balju { background: var(--line-soft); color: var(--ink2); }
 .badge.dormant { background: var(--line-soft); color: var(--muted); }
+.badge.new { background: var(--ink); color: #FFFFFF; }
 .item-meta {
   display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px;
   margin-top: 4px; font-size: 11px; color: var(--muted); letter-spacing: -.01em;
