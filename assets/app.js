@@ -203,6 +203,7 @@
         if (an !== bn) return an - bn;
       }
       if (a.st !== b.st) return a.st - b.st;
+      if (!!a.nw !== !!b.nw) return a.nw ? -1 : 1;
       if (b.f90 !== a.f90) return b.f90 - a.f90;
       return a.nm.localeCompare(b.nm, 'ko');
     });
