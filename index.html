@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="./assets/icon-192.png">
 <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=9">
 </head>
 <body>
 
@@ -118,6 +118,8 @@
         </div>
         <div class="cat-grid" id="cat-grid"></div>
 
+        <button class="add-custom" id="btn-add-custom" type="button"><span class="ac-plus" aria-hidden="true">+</span> 물품 직접 추가</button>
+
         <button class="cart-card" id="cart-card" type="button"></button>
 
         <p class="home-note">품목을 눌러 구역으로 들어가면 <b>현재 재고</b>를 넣고 <b>파 레벨</b>만큼 담을 수 있습니다.</p>
@@ -143,6 +145,8 @@
 
       <div class="list-head" id="list-head"></div>
       <div class="list" id="cat-list"></div>
+
+      <button class="add-custom" id="btn-add-custom-cat" type="button"><span class="ac-plus" aria-hidden="true">+</span> 물품 직접 추가</button>
     </section>
 
     <!-- ══════════ 발주서 ══════════ -->
@@ -156,6 +160,7 @@
             <button class="btn-copy" data-copy="B">발주고만 복사</button>
           </div>
         </div>
+        <button class="add-custom" id="btn-add-custom-order" type="button"><span class="ac-plus" aria-hidden="true">+</span> 물품 직접 추가</button>
       </div>
       <div id="order-body"></div>
       <div class="order-foot">
@@ -221,13 +226,75 @@
         <li><b>평일 기준</b>은 리드타임 1일+안전 0.5일, <b>주말 대비</b>는 토·일 소비에 금요일 버퍼를 더한 양입니다.</li>
         <li>금액은 모두 <b>부가세 포함</b>입니다. 카드의 작은 숫자가 공급가(부가세 별도)입니다.</li>
         <li>휴면 품목은 최근 90일 동안 발주가 없는 155개로, 기본으로 숨겨 둡니다.</li>
+        <li><b>물품 직접 추가</b>로 목록에 없는 품목도 담을 수 있습니다. 추가한 품목은 해당 구역에 <b>직접추가</b> 배지로 남아 다음에도 다시 담을 수 있습니다.</li>
         <li>Safari·Chrome에서 <b>홈 화면에 추가</b>하면 앱처럼 열리고, 전파가 약해도 마지막 화면이 열립니다.</li>
       </ul>
     </details>
   </div>
 </div>
 
+<!-- ───────────── 물품 직접 추가 ───────────── -->
+<div class="modal-bg" id="custom-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="custom-title">
+    <div class="modal-grab"></div>
+    <h2 id="custom-title">물품 직접 추가</h2>
+    <p class="modal-desc">목록에 없는 품목을 담습니다. 이 기기에 저장되어 다음에도 바로 쓸 수 있습니다.</p>
+
+    <label class="field">
+      <span>품목명 <em class="req">필수</em></span>
+      <div class="field-input txt"><input id="cf-nm" type="text" placeholder="예: 딸기 시럽 1L" maxlength="60" autocomplete="off"></div>
+    </label>
+
+    <div class="field">
+      <span>발주처</span>
+      <div class="seg3" id="cf-ch" role="group" aria-label="발주처">
+        <button type="button" data-v="O" class="on">오더링</button>
+        <button type="button" data-v="B">발주고</button>
+        <button type="button" data-v="X">기타</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span>구역</span>
+      <div class="st-chips" id="cf-st" role="group" aria-label="구역"></div>
+    </div>
+
+    <div class="row2">
+      <label class="field">
+        <span>단위</span>
+        <div class="field-input txt"><input id="cf-unit" type="text" value="BOX" maxlength="8" list="cf-units" autocomplete="off"></div>
+        <datalist id="cf-units">
+          <option value="BOX"></option><option value="EA"></option><option value="개"></option>
+          <option value="팩"></option><option value="봉"></option><option value="kg"></option>
+        </datalist>
+      </label>
+      <label class="field">
+        <span>단가(원)</span>
+        <div class="field-input"><input id="cf-pv" type="text" inputmode="numeric" placeholder="모르면 비우기"></div>
+      </label>
+    </div>
+    <p class="field-hint">단가를 비우면 <b>단가 미정</b>으로 담기고, 복사 문구에는 품목·수량만 적힙니다.</p>
+
+    <div class="field">
+      <span>발주 수량</span>
+      <div class="qty-wrap">
+        <div class="stepper">
+          <button type="button" data-q="-1" aria-label="수량 줄이기">−</button>
+          <input id="cf-q" type="text" inputmode="numeric" value="1" aria-label="발주 수량">
+          <button type="button" data-q="1" aria-label="수량 늘리기">+</button>
+        </div>
+        <span class="hint">담는 즉시 발주서에 들어갑니다</span>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-ghost" id="custom-cancel" type="button">취소</button>
+      <button class="btn-dark" id="custom-save" type="button">장바구니에 담기</button>
+    </div>
+  </div>
+</div>
+
 <script src="data/items.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9"></script>
 </body>
 </html>

@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  var ITEMS = window.ITEMS || [];
+  var BASE = window.ITEMS || [];
+  var ITEMS = BASE.slice();
   var META = window.ITEMS_META || {};
   var PIN = '2356';
   var ST = ['냉동', '냉장', '상온', '부자재·포장', '원두·음료베이스'];
@@ -10,7 +11,8 @@
   var CAT_SUB = ['빵·완제품', '유제품·계란', '소스·보관', '봉투·장갑', '시럽·파우더', '직송 품목'];
   var CAT_BALJU = 5;
   var DAY = ['일', '월', '화', '수', '목', '금', '토'];
-  var K = { pin: 'hg.pin.until', state: 'hg.state.v1', budget: 'hg.budget.v1' };
+  var K = { pin: 'hg.pin.until', state: 'hg.state.v1', budget: 'hg.budget.v1', custom: 'hg.custom.v1' };
+  var CH_NAME = { O: '오더링', B: '발주고', X: '기타' };
   var PIN_KEEP_DAYS = 7;
 
   var ICO = {
@@ -23,13 +25,53 @@
   };
   var CAT_ICO = ['frozen', 'chilled', 'room', 'pack', 'drink', 'truck'];
 
+  /* 직접 추가한 품목(이 기기에 저장)은 기본 카탈로그 뒤에 붙여 같은 품목처럼 쓴다. */
+  var CUSTOM = [];
   var byId = {};
   var nameCount = {};
-  ITEMS.forEach(function (it) {
-    byId[it.id] = it;
-    nameCount[it.nm] = (nameCount[it.nm] || 0) + 1;
-  });
-  function isDupName(it) { return (nameCount[it.nm] || 0) > 1; }
+  function rebuildIndex() {
+    ITEMS = BASE.concat(CUSTOM);
+    byId = {};
+    nameCount = {};
+    ITEMS.forEach(function (it) {
+      byId[it.id] = it;
+      nameCount[it.nm] = (nameCount[it.nm] || 0) + 1;
+    });
+  }
+  rebuildIndex();
+  function isDupName(it) { return !it.custom && (nameCount[it.nm] || 0) > 1; }
+
+  function loadCustom() {
+    var saved = [];
+    try {
+      var arr = JSON.parse(localStorage.getItem(K.custom) || '[]');
+      if (Array.isArray(arr)) saved = arr;
+    } catch (e) { saved = []; }
+    CUSTOM = saved.filter(function (it) {
+      return it && it.id && it.nm;
+    }).map(function (it) {
+      var pv = Math.max(0, Math.round(Number(it.pv) || 0));
+      return {
+        id: String(it.id), custom: true,
+        ch: it.ch === 'B' ? 'B' : (it.ch === 'X' ? 'X' : 'O'),
+        code: '', nm: String(it.nm).slice(0, 60), sup: '', spec: '',
+        unit: String(it.unit || 'BOX').slice(0, 8),
+        st: (Number(it.st) >= 0 && Number(it.st) <= 5) ? Number(it.st) : 2,
+        status: 'active', f90: 0, last: '',
+        ps: pv, pv: pv, pw: 0, pe: 0, pq: null, nw: 0,
+        dq: Math.max(1, Math.round(Number(it.dq) || 1))
+      };
+    });
+    rebuildIndex();
+  }
+
+  function saveCustom() {
+    try {
+      localStorage.setItem(K.custom, JSON.stringify(CUSTOM.map(function (it) {
+        return { id: it.id, ch: it.ch, nm: it.nm, unit: it.unit, st: it.st, pv: it.pv, dq: it.dq };
+      })));
+    } catch (e) {}
+  }
 
   /* ───────── 상태 ───────── */
   var S = { view: 'home', cat: 0, mode: 'weekday', q: '', ch: 'all', dormant: false, stock: {}, cart: {} };
@@ -268,6 +310,7 @@
 
   /* ───────── 구역 · 필터 ───────── */
   function inCat(it, ci) {
+    if (it.custom) return ci === CAT_BALJU ? it.st === CAT_BALJU : it.st === ci;
     return ci === CAT_BALJU ? it.ch === 'B' : it.st === ci;
   }
   function passes(it, ci) {
@@ -311,6 +354,7 @@
       return passes(it, ci);
     });
     arr.sort(function (a, b) {
+      if (!!a.custom !== !!b.custom) return a.custom ? -1 : 1;
       if (searching) {
         var an = a.nm.toLowerCase().indexOf(q) === 0 ? 0 : 1;
         var bn = b.nm.toLowerCase().indexOf(q) === 0 ? 0 : 1;
@@ -353,7 +397,7 @@
       card.hidden = false;
       card.className = 'cart-card';
       card.innerHTML = '<span class="cc-main"><b>담긴 발주서 ' + t.count + '품목</b>' +
-        '<span>오더링 ' + t.no + ' · 발주고 ' + t.nb + ' · ' + won(t.total) + '</span></span>' +
+        '<span>오더링 ' + t.no + ' · 발주고 ' + t.nb + (t.nx ? ' · 기타 ' + t.nx : '') + ' · ' + won(t.total) + '</span></span>' +
         '<span class="cc-go">발주서 확인 및 복사 →</span>';
     }
   }
@@ -401,22 +445,26 @@
       : '추천 <b>—</b>';
     var canAdd = !(p > 0 && st !== null && st >= p);
 
-    var html = '<article class="item' + (inCart ? ' in-cart' : '') + '" data-id="' + it.id + '" data-cart="' + (inCart ? 1 : 0) + '">' +
+    var html = '<article class="item' + (inCart ? ' in-cart' : '') + (it.custom ? ' custom' : '') + '" data-id="' + it.id + '" data-cart="' + (inCart ? 1 : 0) + '">' +
       '<div class="item-top"><div class="item-name">' + esc(it.nm) + '</div>' +
-      '<span class="badge ' + (it.ch === 'O' ? 'ord' : 'balju') + '">' + (it.ch === 'O' ? '오더링' : '발주고') + '</span>' +
+      '<span class="badge ' + (it.ch === 'O' ? 'ord' : 'balju') + '">' + CH_NAME[it.ch] + '</span>' +
+      (it.custom ? '<span class="badge custom">직접추가</span>' : '') +
       (it.nw ? '<span class="badge new">신메뉴</span>' : '') +
       (it.status === 'dormant' ? '<span class="badge dormant">휴면</span>' : '') +
-      '</div>' + metaHTML(it, searching) +
-      '<div class="item-actions">' +
-      '<span class="stock-lbl">재고</span>' +
-      '<div class="stepper">' +
-      '<button data-act="stock-" data-id="' + it.id + '" aria-label="재고 줄이기">−</button>' +
-      '<input data-role="stock" data-id="' + it.id + '" type="text" inputmode="numeric" value="' + (st === null ? '' : st) + '" placeholder="0" aria-label="현재 재고">' +
-      '<button data-act="stock+" data-id="' + it.id + '" aria-label="재고 늘리기">+</button>' +
-      '</div>' +
-      '<span class="rec' + (rec === 0 ? ' zero' : '') + '">' + recTxt + '</span>' +
-      (inCart ? '' : '<button class="add" data-act="add" data-id="' + it.id + '"' + (canAdd ? '' : ' disabled') + '>' + (canAdd ? '담기' : '재고 충분') + '</button>') +
-      '</div>';
+      (it.custom ? '<button class="del-custom" data-act="del-custom" data-id="' + it.id + '" aria-label="목록에서 지우기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V5h5v2M6.5 7l.9 12.5h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>' : '') +
+      '</div>' + (it.custom ? customMetaHTML(it) : metaHTML(it, searching)) +
+      (it.custom
+        ? (inCart ? '' : '<div class="item-actions"><button class="add" data-act="add" data-id="' + it.id + '">담기</button></div>')
+        : '<div class="item-actions">' +
+          '<span class="stock-lbl">재고</span>' +
+          '<div class="stepper">' +
+          '<button data-act="stock-" data-id="' + it.id + '" aria-label="재고 줄이기">−</button>' +
+          '<input data-role="stock" data-id="' + it.id + '" type="text" inputmode="numeric" value="' + (st === null ? '' : st) + '" placeholder="0" aria-label="현재 재고">' +
+          '<button data-act="stock+" data-id="' + it.id + '" aria-label="재고 늘리기">+</button>' +
+          '</div>' +
+          '<span class="rec' + (rec === 0 ? ' zero' : '') + '">' + recTxt + '</span>' +
+          (inCart ? '' : '<button class="add" data-act="add" data-id="' + it.id + '"' + (canAdd ? '' : ' disabled') + '>' + (canAdd ? '담기' : '재고 충분') + '</button>') +
+          '</div>');
 
     if (inCart) {
       var c = S.cart[it.id];
@@ -427,12 +475,22 @@
         '<input data-role="qty" data-id="' + it.id + '" type="text" inputmode="numeric" value="' + c.q + '" aria-label="발주 수량">' +
         '<button data-act="qty+" data-id="' + it.id + '" aria-label="발주 수량 늘리기">+</button>' +
         '</div>' +
-        '<span class="line-total">' + won(it.pv * c.q) + '</span>' +
+        '<span class="line-total' + (it.pv > 0 ? '' : ' tbd') + '">' + amtText(it, c.q) + '</span>' +
         '<button class="remove" data-act="remove" data-id="' + it.id + '" aria-label="발주서에서 빼기">✕</button>' +
         '</div>';
     }
     return html + '</article>';
   }
+
+  /* 직접 추가 품목 카드: 파·재고 없이 단위와 단가만 보여 준다 */
+  function customMetaHTML(it) {
+    return '<div class="item-meta">' +
+      '<span class="unit">' + esc(it.unit) + '</span>' +
+      '<span class="price">' + (it.pv > 0 ? '<b>' + won(it.pv) + '</b>' : '<b class="tbd">단가 미정</b>') + '</span>' +
+      '</div>';
+  }
+
+  function amtText(it, q) { return it.pv > 0 ? won(it.pv * q) : '단가 미정'; }
 
   function activeList() {
     return (S.view === 'home') ? $('#home-results') : $('#cat-list');
@@ -476,20 +534,22 @@
 
   /* ───────── 합계 · 요약 ───────── */
   function totals() {
-    var o = 0, b = 0, no = 0, nb = 0;
+    var o = 0, b = 0, x = 0, no = 0, nb = 0, nx = 0;
     Object.keys(S.cart).forEach(function (id) {
       var it = byId[id];
       if (!it) return;
       var amt = it.pv * S.cart[id].q;
-      if (it.ch === 'O') { o += amt; no++; } else { b += amt; nb++; }
+      if (it.ch === 'O') { o += amt; no++; }
+      else if (it.ch === 'B') { b += amt; nb++; }
+      else { x += amt; nx++; }
     });
-    return { o: o, b: b, no: no, nb: nb, total: o + b, count: no + nb };
+    return { o: o, b: b, x: x, no: no, nb: nb, nx: nx, total: o + b + x, count: no + nb + nx };
   }
 
   function renderSummary() {
     var t = totals();
     $('#sum-total').innerHTML = fmt(t.total) + '<span class="won">원</span>';
-    $('#sum-ch').textContent = '오더링 ' + fmt(t.o) + ' · 발주고 ' + fmt(t.b);
+    $('#sum-ch').textContent = '오더링 ' + fmt(t.o) + ' · 발주고 ' + fmt(t.b) + (t.nx ? ' · 기타 ' + fmt(t.x) : '');
     var left = B.budget - B.used - t.total;
     var el = $('#sum-left');
     el.innerHTML = (left < 0 ? '−' : '') + fmt(Math.abs(left)) + '<span class="won">원</span>';
@@ -511,26 +571,31 @@
   function cartItems(ch) {
     return Object.keys(S.cart).map(function (id) { return byId[id]; })
       .filter(function (it) { return it && (ch === 'ALL' || it.ch === ch); })
-      .sort(function (a, b) { return a.st - b.st || a.nm.localeCompare(b.nm, 'ko'); });
+      .sort(function (a, b) {
+        if (!!a.custom !== !!b.custom) return a.custom ? 1 : -1;
+        return a.st - b.st || a.nm.localeCompare(b.nm, 'ko');
+      });
   }
   function sheetHTML(ch, no) {
-    var title = ch === 'O' ? '오더링' : '발주고';
+    var title = CH_NAME[ch] || '기타';
     var list = cartItems(ch);
     var sum = list.reduce(function (s, it) { return s + it.pv * S.cart[it.id].q; }, 0);
+    var sumTxt = sum > 0 ? won(sum) : (list.length ? '단가 미정' : won(0));
     var head = '<div class="sheet-head"><h3>' + no + ' ' + title + '</h3>' +
-      '<span class="sum">' + won(sum) + '<small>' + list.length + '품목</small></span></div>';
+      '<span class="sum">' + sumTxt + '<small>' + list.length + '품목</small></span></div>';
     if (!list.length) {
-      return '<section class="sheet">' + head + '<div class="sheet-empty">' + title + '으로 담은 품목이 없습니다</div></section>';
+      return '<section class="sheet">' + head + '<div class="sheet-empty">' + title + (title === '오더링' ? '으로' : '로') + ' 담은 품목이 없습니다</div></section>';
     }
     var rows = list.map(function (it) {
       var c = S.cart[it.id];
+      var priceSub = it.pv > 0 ? won(it.pv) : '단가 미정';
       return '<li><span class="nm">' + esc(it.nm) +
-        '<small>' + won(it.pv) + ' / ' + esc(it.unit) + '</small></span>' +
+        '<small>' + priceSub + ' / ' + esc(it.unit) + '</small></span>' +
         '<span class="q">' + fmt(c.q) + ' <em>' + esc(it.unit) + '</em></span>' +
-        '<span class="a">' + won(it.pv * c.q) + '</span></li>';
+        '<span class="a">' + (it.pv > 0 ? won(it.pv * c.q) : '—') + '</span></li>';
     }).join('');
     return '<section class="sheet">' + head + '<ul>' + rows + '</ul>' +
-      '<div class="sheet-foot"><span>합계</span><div>' + list.length + '품목 · ' + won(sum) + '</div></div></section>';
+      '<div class="sheet-foot"><span>합계</span><div>' + list.length + '품목 · ' + sumTxt + '</div></div></section>';
   }
 
   function renderOrder() {
@@ -539,7 +604,8 @@
     if (!t.count) {
       $('#order-body').innerHTML = '<div class="empty"><b>담긴 품목이 없습니다</b>홈에서 구역을 골라 <b>담기</b>를 누르면<br>오더링·발주고로 나뉘어 여기에 쌓입니다.</div>';
     } else {
-      $('#order-body').innerHTML = '<div class="order-sheets">' + sheetHTML('O', '①') + sheetHTML('B', '②') + '</div>';
+      $('#order-body').innerHTML = '<div class="order-sheets">' + sheetHTML('O', '①') + sheetHTML('B', '②') +
+        (t.nx ? sheetHTML('X', '③') : '') + '</div>';
     }
     $$('.btn-copy').forEach(function (b) {
       var ch = b.getAttribute('data-copy');
@@ -556,22 +622,22 @@
       lines.push('[한강점 발주 요청 · ' + date + ' · ' + modeLabel() + ']');
       lines.push('점장님/매니저님, 아래 품목 발주 부탁드립니다!');
       lines.push('');
-      [['O', '오더링'], ['B', '발주고']].forEach(function (pair) {
+      [['O', '오더링'], ['B', '발주고'], ['X', '기타']].forEach(function (pair) {
         var list = cartItems(pair[0]);
         if (!list.length) return;
         var sum = list.reduce(function (s, it) { return s + it.pv * S.cart[it.id].q; }, 0);
-        lines.push('▶ ' + pair[1] + ' (' + list.length + '품목 · ' + won(sum) + ')');
+        lines.push('▶ ' + pair[1] + ' (' + list.length + '품목 · ' + (sum > 0 ? won(sum) : '단가 미정') + ')');
         list.forEach(function (it) {
           var c = S.cart[it.id];
           lines.push('- ' + it.nm + ' : ' + fmt(c.q) + ' ' + it.unit);
         });
         lines.push('');
       });
-      lines.push('이번 발주 총액 : ' + won(t.total) + ' (부가세 포함)');
+      lines.push('이번 발주 총액 : ' + (t.total > 0 ? won(t.total) + ' (부가세 포함)' : '단가 미정'));
       lines.push('감사합니다!');
       return lines.join('\n');
     }
-    var title = ch === 'O' ? '오더링' : '발주고';
+    var title = CH_NAME[ch] || '기타';
     var list = cartItems(ch);
     var sum = list.reduce(function (s, it) { return s + it.pv * S.cart[it.id].q; }, 0);
     lines.push('[한강점 발주 요청 · ' + title + ' · ' + date + ']');
@@ -579,10 +645,11 @@
     lines.push('');
     list.forEach(function (it, i) {
       var c = S.cart[it.id];
-      lines.push((i + 1) + '. ' + it.nm + ' (' + it.unit + ') ' + fmt(c.q) + ' × ' + won(it.pv) + ' = ' + won(it.pv * c.q));
+      var head = (i + 1) + '. ' + it.nm + ' (' + it.unit + ') ' + fmt(c.q);
+      lines.push(it.pv > 0 ? head + ' × ' + won(it.pv) + ' = ' + won(it.pv * c.q) : head);
     });
     lines.push('');
-    lines.push('이번 발주 총액 : ' + won(sum) + ' (부가세 포함)');
+    lines.push('이번 발주 총액 : ' + (sum > 0 ? won(sum) + ' (부가세 포함)' : '단가 미정'));
     lines.push('감사합니다!');
     return lines.join('\n');
   }
@@ -672,8 +739,10 @@
       var input = $('input[data-role="stock"][data-id="' + id + '"]');
       if (input) input.value = next;
       afterStockChange(it);
+    } else if (act === 'del-custom') {
+      deleteCustomItem(id);
     } else if (act === 'add') {
-      setCartQty(it, Math.max(1, recOf(it)), false);
+      setCartQty(it, it.custom ? (it.dq || 1) : Math.max(1, recOf(it)), !!it.custom);
     } else if (act === 'remove') {
       delete S.cart[id];
       replaceCard(id);
@@ -728,7 +797,12 @@
     var card = cardEl(id);
     if (!card) return;
     var lt = $('.line-total', card);
-    if (lt) lt.textContent = won(byId[id].pv * S.cart[id].q);
+    if (!lt) return;
+    var it = byId[id];
+    var c = S.cart[id];
+    if (!it || !c) return;
+    lt.textContent = amtText(it, c.q);
+    lt.classList.toggle('tbd', !(it.pv > 0));
   }
 
   function setCartQty(it, q, manual) {
@@ -829,6 +903,76 @@
     renderOrder();
   }
 
+  /* ───────── 물품 직접 추가 ───────── */
+  var CF = { ch: 'O', st: 2, origin: 'home' };
+
+  function cfCatHTML() {
+    $('#cf-st').innerHTML = CAT_LABEL.map(function (label, i) {
+      return '<button type="button" data-v="' + i + '">' + label + '</button>';
+    }).join('');
+  }
+  function paintCustomSel() {
+    $$('#cf-ch button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === CF.ch); });
+    $$('#cf-st button').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-v')) === CF.st); });
+  }
+  function openCustom() {
+    CF.origin = S.view;
+    CF.st = S.view === 'cat' ? S.cat : 2;
+    CF.ch = CF.st === CAT_BALJU ? 'B' : 'O';
+    $('#cf-nm').value = '';
+    $('#cf-unit').value = 'BOX';
+    $('#cf-pv').value = '';
+    $('#cf-q').value = '1';
+    paintCustomSel();
+    $('#custom-modal').hidden = false;
+    setTimeout(function () { try { $('#cf-nm').focus(); } catch (e) {} }, 60);
+  }
+  function closeCustom() { $('#custom-modal').hidden = true; }
+
+  function addCustomItem() {
+    var nm = $('#cf-nm').value.replace(/\s+/g, ' ').trim();
+    if (!nm) { toast('품목명을 입력해 주세요'); $('#cf-nm').focus(); return; }
+    var unit = ($('#cf-unit').value.replace(/\s+/g, ' ').trim() || 'BOX').slice(0, 8);
+    var pv = Math.max(0, Math.min(99999999, num($('#cf-pv').value)));
+    var q = Math.max(1, Math.min(9999, parseInt(String($('#cf-q').value).replace(/[^0-9]/g, ''), 10) || 1));
+    var rnd = Math.floor(Math.random() * 1296).toString(36).toUpperCase();
+    var id = 'CUS-' + Date.now().toString(36).toUpperCase() + ('0' + rnd).slice(-2);
+    var it = { id: id, custom: true, ch: CF.ch, code: '', nm: nm.slice(0, 60), sup: '', spec: '',
+      unit: unit, st: CF.st, status: 'active', f90: 0, last: '',
+      ps: pv, pv: pv, pw: 0, pe: 0, pq: null, nw: 0, dq: q };
+    CUSTOM.push(it);
+    saveCustom();
+    rebuildIndex();
+    S.cart[id] = { q: q, m: true };
+    saveState();
+    closeCustom();
+    var fromOrder = CF.origin === 'order';
+    if (fromOrder) openOrder();
+    else openCat(CF.st);
+    renderHome();
+    renderCatChips();
+    renderSummary();
+    toast(fromOrder ? '발주서에 담았습니다' : '물품을 담았습니다');
+  }
+
+  function deleteCustomItem(id) {
+    var it = byId[id];
+    if (!it) return;
+    if (!window.confirm('‘' + it.nm + '’ 을(를) 목록에서 지울까요? 담긴 발주서에서도 띠집니다.')) return;
+    CUSTOM = CUSTOM.filter(function (c) { return c.id !== id; });
+    saveCustom();
+    delete S.cart[id];
+    delete S.stock[id];
+    rebuildIndex();
+    saveState();
+    renderHome();
+    renderCatChips();
+    renderSummary();
+    if (S.view === 'cat') renderList();
+    if (S.view === 'order') renderOrder();
+    toast('목록에서 지웠습니다');
+  }
+
   /* ───────── 예산 시트 ───────── */
   function openSettings() {
     $('#in-budget').value = fmt(B.budget);
@@ -852,6 +996,7 @@
 
   /* ───────── 부트 ───────── */
   function boot() {
+    loadCustom();
     loadState();
     $('#keypad').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-k]');
@@ -960,6 +1105,47 @@
     });
 
     $('#btn-refresh').addEventListener('click', hardRefresh);
+
+    /* 물품 직접 추가 */
+    cfCatHTML();
+    $$('.add-custom').forEach(function (b) { b.addEventListener('click', openCustom); });
+    $('#custom-cancel').addEventListener('click', closeCustom);
+    $('#custom-save').addEventListener('click', addCustomItem);
+    $('#custom-modal').addEventListener('click', function (e) {
+      if (e.target === $('#custom-modal')) { closeCustom(); return; }
+      var q = e.target.closest('button[data-q]');
+      if (q) {
+        var cur = parseInt($('#cf-q').value, 10) || 1;
+        $('#cf-q').value = Math.max(1, Math.min(9999, cur + Number(q.getAttribute('data-q'))));
+      }
+    });
+    $('#custom-modal').addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closeCustom(); return; }
+      if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') { e.preventDefault(); addCustomItem(); }
+    });
+    $('#cf-ch').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-v]');
+      if (!b) return;
+      CF.ch = b.getAttribute('data-v');
+      paintCustomSel();
+    });
+    $('#cf-st').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-v]');
+      if (!b) return;
+      CF.st = Number(b.getAttribute('data-v'));
+      if (CF.st === CAT_BALJU) CF.ch = 'B';
+      paintCustomSel();
+    });
+    $('#cf-pv').addEventListener('input', function (e) {
+      var n = e.target.value.replace(/[^0-9]/g, '').slice(0, 8);
+      e.target.value = n ? fmt(parseInt(n, 10)) : '';
+    });
+    $('#cf-q').addEventListener('input', function (e) {
+      e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 4);
+    });
+    $('#cf-q').addEventListener('blur', function (e) {
+      e.target.value = Math.max(1, Math.min(9999, parseInt(e.target.value, 10) || 1));
+    });
 
     $('#btn-settings').addEventListener('click', openSettings);
     $('#settings-cancel').addEventListener('click', closeSettings);
