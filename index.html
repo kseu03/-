@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>한강점 발주</title>
+<meta name="theme-color" content="#F4F1EA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="한강점 발주">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<!-- ───────────── PIN 잠금 ───────────── -->
+<div class="lock" id="lock">
+  <div class="lock-inner">
+    <div class="lock-brand">
+      <div class="lock-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="34" height="34"><rect x="9" y="7" width="30" height="34" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 17h16M16 24h16M16 31h9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="lock-title">한강점 발주</div>
+      <div class="lock-sub">아우어베이커리 여의도 한강점 · 직원용</div>
+    </div>
+
+    <div class="pin-dots" id="pin-dots" aria-label="PIN 입력">
+      <i></i><i></i><i></i><i></i>
+    </div>
+    <div class="pin-msg" id="pin-msg" role="status">직원 PIN 4자리를 입력하세요</div>
+
+    <div class="keypad" id="keypad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="keep" class="ghost" aria-hidden="true" tabindex="-1"></button>
+      <button data-k="0">0</button>
+      <button data-k="del" class="ghost" aria-label="지우기">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 5h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9L3 12l6-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.5l4 5M16 9.5l-4 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <label class="keep">
+      <input type="checkbox" id="keep-device" checked>
+      <span>이 기기에서 7일간 다시 묻지 않기</span>
+    </label>
+  </div>
+</div>
+
+<!-- ───────────── 본문 ───────────── -->
+<div id="app" class="app" hidden>
+
+  <header class="topbar">
+    <div class="bar-row">
+      <div class="bar-title">한강점 <b>발주</b></div>
+      <div class="seg seg-day" id="mode-seg" role="tablist" aria-label="기준">
+        <button data-mode="weekday" class="on" role="tab" aria-selected="true">평일 기준</button>
+        <button data-mode="weekend" role="tab" aria-selected="false">주말 대비</button>
+      </div>
+      <button class="icon-btn" id="btn-settings" aria-label="예산 설정">
+        <svg viewBox="0 0 24 24" width="19" height="19"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="summary">
+      <div class="kpi">
+        <div class="kpi-label">이번 발주 총액</div>
+        <div class="kpi-value" id="sum-total">0<span class="won">원</span></div>
+        <div class="kpi-sub" id="sum-ch">오더링 0 · 발주고 0</div>
+      </div>
+      <div class="kpi right">
+        <div class="kpi-label">이번 달 남은 발주비</div>
+        <div class="kpi-value" id="sum-left">0<span class="won">원</span></div>
+        <div class="kpi-sub" id="sum-budget">예산 25,000,000 · 이미 발주 977,904</div>
+      </div>
+      <div class="budget-bar"><i id="budget-fill"></i></div>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="보관 구역"></nav>
+  </header>
+
+  <main class="main" id="main">
+    <!-- 품목 목록 -->
+    <section id="pane-items">
+      <div class="toolbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input id="q" type="search" inputmode="search" placeholder="품목명 · 코드 검색" autocomplete="off">
+          <button id="q-clear" class="q-clear" hidden aria-label="검색 지우기">✕</button>
+        </div>
+        <div class="chips" id="channel-chips">
+          <button data-ch="all" class="on">전체</button>
+          <button data-ch="O">오더링만</button>
+          <button data-ch="B">발주고만</button>
+        </div>
+        <label class="dormant-toggle">
+          <input type="checkbox" id="show-dormant">
+          <span class="sw" aria-hidden="true"></span>
+          <span>휴면 품목 보기 <b id="dormant-count">155</b></span>
+        </label>
+      </div>
+
+      <div class="list-head" id="list-head"></div>
+      <div class="list" id="list"></div>
+    </section>
+
+    <!-- 담긴 발주서 -->
+    <section id="pane-order" hidden>
+      <div class="order-top">
+        <div class="order-meta" id="order-meta"></div>
+        <div class="copy-bar">
+          <button class="btn-copy" data-copy="O">오더링 복사</button>
+          <button class="btn-copy" data-copy="B">발주고 복사</button>
+          <button class="btn-copy primary" data-copy="ALL">전체 카톡 공유용</button>
+        </div>
+      </div>
+      <div id="order-body"></div>
+      <div class="order-foot">
+        <button class="btn-text" id="btn-clear-cart">발주서 비우기</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<!-- ───────────── 예산 설정 ───────────── -->
+<div class="sheet-bg" id="settings" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="sheet-grab"></div>
+    <h2 id="settings-title">예산 설정</h2>
+    <p class="sheet-desc">직원 화면에는 발주비만 보입니다. 품목·단가와 이번 달 예산만 쓰입니다.</p>
+
+    <label class="field">
+      <span>월 발주 예산</span>
+      <div class="field-input"><input id="in-budget" type="text" inputmode="numeric" value="25,000,000"><em>원</em></div>
+    </label>
+    <label class="field">
+      <span>이번 달 이미 발주한 금액</span>
+      <div class="field-input"><input id="in-used" type="text" inputmode="numeric" value="977,904"><em>원</em></div>
+    </label>
+    <p class="field-hint">기본값은 12월 1~2일 본사 발주 합계(부가세 포함)입니다. 필요하면 직접 고쳐 주세요.</p>
+
+    <div class="preview">
+      <div><span>예산</span><b id="pv-budget">25,000,000원</b></div>
+      <div><span>이미 발주</span><b id="pv-used">977,904원</b></div>
+      <div><span>이번 발주</span><b id="pv-order">0원</b></div>
+      <div class="strong"><span>남는 금액</span><b id="pv-left">24,022,096원</b></div>
+    </div>
+
+    <div class="sheet-actions">
+      <button class="btn-ghost" id="settings-cancel">닫기</button>
+      <button class="btn-dark" id="settings-save">저장</button>
+    </div>
+
+    <details class="help">
+      <summary>발주 앱 사용 안내</summary>
+      <ul>
+        <li><b>파 레벨</b>은 적정 재고입니다. 9~12월 발주 이력으로 계산한 초기값이라, 2~4주 재고 실사를 거치며 맞춰 갑니다.</li>
+        <li><b>추천 발주량 = 파 레벨 − 현재 재고</b>. 현재 재고를 넣으면 자동으로 계산되고, 발주 수량은 직접 고칠 수 있습니다.</li>
+        <li><b>평일 기준</b>은 리드타임 1일+안전 0.5일, <b>주말 대비</b>는 토·일 소비에 금요일 버퍼를 더한 양입니다.</li>
+        <li>금액은 모두 <b>부가세 포함</b>입니다. 카드의 작은 숫자가 공급가(부가세 별도)입니다.</li>
+        <li>휴면 품목은 최근 90일 동안 발주가 없는 155개로, 기본으로 숨겨 둡니다.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script src="data/items.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
