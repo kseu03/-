@@ -21,7 +21,7 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; }
+html, body { margin: 0; -webkit-text-size-adjust: 100%; }
 body {
   background: var(--bg);
   color: var(--ink);
@@ -380,6 +380,11 @@ h2 { margin: 0; }
   .tabs { margin-bottom: 0; }
   .main { padding-top: 14px; }
   .bar-row { height: 54px; }
+}
+/* iOS에서 입력할 때 화면이 확대되지 않도록 입력 글자를 16px로 */
+@media (max-width: 760px) {
+  .search input, .stepper input { font-size: 16px; }
+  .stepper input { width: 46px; }
 }
 @media (max-width: 359px) {
   .kpi-value { font-size: 20px; }
